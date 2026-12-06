@@ -12,6 +12,13 @@ export interface Part {
   custom?: boolean;
 }
 
+/** User photo of a part, stored separately so the parts list stays light. */
+export interface PartImage {
+  partId: string;
+  blob: Blob;
+  updatedAt: number;
+}
+
 export interface Combo {
   id: string;
   /** Optional nickname; otherwise the name is derived from the parts. */

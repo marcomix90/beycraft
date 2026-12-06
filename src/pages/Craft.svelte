@@ -19,7 +19,10 @@
   import { formatTime } from '../lib/format';
   import { settings } from '../lib/settings.svelte';
   import type { Combo } from '../lib/types';
+  import PartImage from '../components/PartImage.svelte';
+  import PartPicker from '../components/PartPicker.svelte';
 
+  let picking = $state<PartType | null>(null);
   let nickname = $state('');
   let message = $state('');
 
@@ -106,6 +109,14 @@
   }
 </script>
 
+{#snippet thumbs(sel: Selection)}
+  <span class="thumbs" aria-hidden="true">
+    {#each PART_TYPES as t (t)}
+      <PartImage part={sel[t] ? byId.get(sel[t]!) : undefined} type={t} size={28} />
+    {/each}
+  </span>
+{/snippet}
+
 <h1>Beycrafting</h1>
 
 {#if $parts && ownedCount === 0}
@@ -123,37 +134,39 @@
     {/if}
   </div>
 
-  <div class="stack">
+  <div class="slots">
     {#each PART_TYPES as type (type)}
-      <div class="row">
-        <label class="field grow">
-          <span>{PART_LABEL[type]}</span>
-          <select
-            value={builder.sel[type] ?? ''}
-            onchange={(e) => {
-              builder.sel[type] = e.currentTarget.value || null;
-              builder.deck = null;
-            }}
-          >
-            <option value="">– wählen –</option>
-            {#if builder.sel[type] && !options[type].some((p) => p.id === builder.sel[type])}
-              <option value={builder.sel[type]}>{byId.get(builder.sel[type]!)?.name}</option>
-            {/if}
-            {#each options[type] as p (p.id)}
-              <option value={p.id}>{p.name}{p.abbr ? ` (${p.abbr})` : ''}</option>
-            {/each}
-          </select>
-        </label>
+      {@const part = builder.sel[type] ? byId.get(builder.sel[type]!) : undefined}
+      <div class="slot">
+        <span class="slot-label">{PART_LABEL[type]}</span>
+        <button class="slot-pick" onclick={() => (picking = type)} aria-label="{PART_LABEL[type]} wählen{part ? `, aktuell ${part.name}` : ''}">
+          <PartImage {part} {type} size={88} />
+          <span class="slot-name">{part?.name ?? 'wählen'}</span>
+        </button>
         <button
-          class="icon lock"
+          class="lock"
           class:on={builder.locked[type]}
           title={builder.locked[type] ? 'Fixiert – wird beim Würfeln behalten' : 'Fixieren'}
           aria-pressed={builder.locked[type]}
+          aria-label="{PART_LABEL[type]} fixieren"
           onclick={() => (builder.locked[type] = !builder.locked[type])}
         >{builder.locked[type] ? '🔒' : '🔓'}</button>
       </div>
     {/each}
   </div>
+
+  {#each PART_TYPES as type (type)}
+    <PartPicker
+      bind:open={() => picking === type, (v) => { if (!v && picking === type) picking = null; }}
+      {type}
+      options={options[type]}
+      value={builder.sel[type]}
+      onpick={(id) => {
+        builder.sel[type] = id;
+        builder.deck = null;
+      }}
+    />
+  {/each}
 
   <label class="check small" style="margin-top: .8rem">
     <input type="checkbox" bind:checked={settings.ownedOnly} />
@@ -183,6 +196,7 @@
       {#each builder.deck as sel, i (i)}
         <li>
           <span class="badge">{i + 1}</span>
+          {@render thumbs(sel)}
           <span class="grow">{partsName(sel, byId)}</span>
           {#if ($combos ?? []).some((c) => sameParts(c, sel))}<span class="badge">gespeichert</span>{/if}
         </li>
@@ -208,8 +222,11 @@
             onclick={() => db.combos.update(c.id, { favorite: !c.favorite })}
           >{c.favorite ? '★' : '☆'}</button>
           <button class="ghost grow combo" onclick={() => load(c)} title="In den Baukasten laden">
-            <span class="title">{comboName(c, byId)}</span>
-            {#if c.name}<span class="small muted">{partsName(selectionOf(c), byId)}</span>{/if}
+            {@render thumbs(selectionOf(c))}
+            <span class="combo-text">
+              <span class="title">{comboName(c, byId)}</span>
+              {#if c.name}<span class="small muted">{partsName(selectionOf(c), byId)}</span>{/if}
+            </span>
           </button>
           {#if bestTimes.has(c.id)}<span class="badge">⏱ {formatTime(bestTimes.get(c.id)!)}s</span>{/if}
           <button class="icon ghost" title="Umbenennen" onclick={() => rename(c)}>✏️</button>
@@ -233,19 +250,40 @@
     background-clip: text;
     color: transparent;
   }
-  .lock { align-self: flex-end; height: 2.75rem; }
+  .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+  .slot { display: flex; flex-direction: column; align-items: stretch; gap: .35rem; min-width: 0; }
+  .slot-label { font-size: .8rem; color: var(--muted); text-align: center; }
+  .slot-pick {
+    flex-direction: column;
+    gap: .4rem;
+    padding: .5rem .3rem;
+    background: var(--bg);
+    flex: 1;
+  }
+  .slot-name {
+    font-size: .85rem;
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: center;
+    overflow-wrap: anywhere;
+    min-height: 2.3em;
+    display: flex;
+    align-items: center;
+  }
+  .lock { padding: .35rem; font-size: .9rem; }
   .lock.on { border-color: var(--accent-2); background: #3a2f12; }
+  .thumbs { display: inline-flex; gap: 2px; flex: 0 0 auto; }
   .big { padding: .9rem; font-size: 1.05rem; }
   .star { color: var(--muted); font-size: 1.2rem; border: none; }
   .star.on { color: var(--accent-2); }
   .combo {
     border: none;
     padding: .2rem .3rem;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
+    justify-content: flex-start;
+    gap: .6rem;
     text-align: left;
   }
+  .combo-text { display: flex; flex-direction: column; min-width: 0; }
   .combo .title { font-weight: 600; }
   li .icon.ghost { border: none; padding: .3rem; min-width: 2rem; }
 </style>

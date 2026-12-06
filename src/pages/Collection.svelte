@@ -3,9 +3,21 @@
   import { slug } from '../lib/catalog';
   import { combos, parts } from '../lib/data';
   import { db } from '../lib/db';
+  import { deletePartImage } from '../lib/image';
+  import { imageUrls } from '../lib/images.svelte';
   import type { Part, PartType } from '../lib/types';
+  import PartDetail from '../components/PartDetail.svelte';
+  import PartImage from '../components/PartImage.svelte';
 
   let tab = $state<PartType>('blade');
+  let detailOpen = $state(false);
+  let detailId = $state<string | null>(null);
+  const detailPart = $derived(detailId ? ($parts ?? []).find((p) => p.id === detailId) : undefined);
+
+  function showDetail(p: Part) {
+    detailId = p.id;
+    detailOpen = true;
+  }
   let search = $state('');
   let ownedOnly = $state(false);
   let newName = $state('');
@@ -53,12 +65,20 @@
       alert('Dieses Teil wird in einem gespeicherten Bey verwendet. Lösche zuerst den Bey.');
       return;
     }
-    if (confirm(`„${p.name}“ löschen?`)) await db.parts.delete(p.id);
+    if (confirm(`„${p.name}“ löschen?`)) {
+      await db.parts.delete(p.id);
+      await deletePartImage(p.id);
+    }
   }
 </script>
 
 <h1>Sammlung</h1>
-<p class="muted small">Markiere die Teile, die ihr besitzt. Craft und Zufall nutzen dann nur diese.</p>
+<p class="muted small">
+  Markiere die Teile, die ihr besitzt. Craft und Zufall nutzen dann nur diese.
+  Tippe auf ein Bild, um ein eigenes Foto aufzunehmen oder das Teil im Wiki nachzuschlagen.
+</p>
+
+<PartDetail bind:open={detailOpen} part={detailPart} />
 
 <div class="segmented">
   {#each PART_TYPES as t (t)}
@@ -84,6 +104,15 @@
     <ul class="list">
       {#each visible as p (p.id)}
         <li class:owned={p.owned > 0}>
+          <button
+            class="thumb"
+            onclick={() => showDetail(p)}
+            title={imageUrls.has(p.id) ? 'Foto ansehen' : 'Foto hinzufügen'}
+            aria-label="{p.name}: Foto und Wiki"
+          >
+            <PartImage part={p} size={44} />
+            {#if !imageUrls.has(p.id) && p.owned > 0}<span class="cam" aria-hidden="true">📷</span>{/if}
+          </button>
           <label class="check grow">
             <input type="checkbox" checked={p.owned > 0} onchange={(e) => setOwned(p, e.currentTarget.checked ? 1 : 0)} />
             <span>
@@ -121,6 +150,23 @@
 </section>
 
 <style>
+  .thumb {
+    position: relative;
+    padding: 0;
+    border: none;
+    background: none;
+    border-radius: 10px;
+  }
+  .cam {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    font-size: .75rem;
+    background: var(--surface-2);
+    border-radius: 50%;
+    padding: 2px;
+  }
+  li:not(.owned) .thumb { opacity: .6; }
   li.owned { color: var(--text); }
   li:not(.owned) { color: var(--muted); }
   .stepper { display: flex; align-items: center; gap: .3rem; }

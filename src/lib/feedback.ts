@@ -51,6 +51,8 @@ export interface Playback {
   /** performance.now() value at which the first sample after `offset` is heard. */
   heardAt: number;
   stop: () => void;
+  /** Resolves when playback has finished or was stopped. */
+  ended: Promise<void>;
 }
 
 /**
@@ -65,9 +67,11 @@ export function playSound(buffer: AudioBuffer, offset: number, gain = 1): Playba
   source.buffer = buffer;
   volume.gain.value = gain;
   source.connect(volume).connect(c.destination);
+  const ended = new Promise<void>((resolve) => (source.onended = () => resolve()));
   source.start(when, offset / 1000);
   return {
     heardAt: contextToPerformanceTime(c, when),
+    ended,
     stop: () => {
       try { source.stop(); } catch { /* already stopped */ }
     },

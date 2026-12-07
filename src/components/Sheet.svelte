@@ -24,7 +24,7 @@
   <div class="sheet">
     <header>
       <h2>{title}</h2>
-      <button class="icon ghost" onclick={() => (open = false)} aria-label="Schließen">✕</button>
+      <button type="button" class="icon ghost" onclick={() => (open = false)} aria-label="Schließen">✕</button>
     </header>
     {#if open}{@render children()}{/if}
   </div>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { liveQuery } from 'dexie';
+  import CountdownButton from '../components/CountdownButton.svelte';
   import { comboName } from '../lib/combo';
   import { combos, parts } from '../lib/data';
   import { db } from '../lib/db';
@@ -158,6 +159,8 @@
 
   <div class="spacer"></div>
   <button class="danger full" onclick={remove}>Turnier löschen</button>
+  <div style="height: 4rem"></div>
+  <CountdownButton />
 {/if}
 
 <style>

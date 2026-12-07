@@ -1,6 +1,7 @@
 <script lang="ts">
   import ComboSelect from '../components/ComboSelect.svelte';
-  import { tournaments } from '../lib/data';
+  import NameInput from '../components/NameInput.svelte';
+  import { playerNames, tournaments } from '../lib/data';
   import { db, newId } from '../lib/db';
   import { formatDate } from '../lib/format';
   import { go } from '../lib/router.svelte';
@@ -89,8 +90,8 @@
         {#each players as p, i (i)}
           <li>
             <span class="num">{i + 1}</span>
-            <input placeholder="Spieler {i + 1}" bind:value={p.name} maxlength="30" />
-            <ComboSelect bind:value={p.comboId} label="" emptyLabel="– Bey –" />
+            <NameInput bind:value={p.name} suggestions={$playerNames ?? []} placeholder="Spieler {i + 1}" />
+            <ComboSelect bind:value={p.comboId} label="" emptyLabel="Bey wählen" compact />
           </li>
         {/each}
       </ol>
@@ -141,7 +142,7 @@
 <style>
   .label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .3rem; }
   .players { list-style: none; padding: 0; margin: 0; display: grid; gap: .4rem; }
-  .players li { display: grid; grid-template-columns: 1.6rem 1fr 1fr; gap: .4rem; align-items: center; }
+  .players li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) minmax(0, 1fr); gap: .4rem; align-items: center; }
   .num { color: var(--muted); text-align: right; font-size: .85rem; }
   a { color: var(--text); text-decoration: none; }
 </style>

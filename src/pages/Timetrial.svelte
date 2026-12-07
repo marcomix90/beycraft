@@ -1,13 +1,16 @@
 <script lang="ts" module>
-  // Selected bey and player survive tab switches.
-  const prefs = $state({ comboId: undefined as string | undefined, view: 'best' as 'best' | 'recent' });
+  // List view survives tab switches; the selected bey is shared with Beycrafting (selection.svelte.ts).
+  const prefs = $state({ view: 'best' as 'best' | 'recent' });
 </script>
 
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import ComboSelect from '../components/ComboSelect.svelte';
+  import NameInput from '../components/NameInput.svelte';
+  import RunEditor from '../components/RunEditor.svelte';
   import { comboName } from '../lib/combo';
-  import { combos, parts, runs } from '../lib/data';
+  import { combos, parts, playerNames, runs } from '../lib/data';
+  import { active } from '../lib/selection.svelte';
   import { db, newId } from '../lib/db';
   import { BEEPS, VOICES, programFor, type CountdownProgram } from '../lib/countdown';
   import { beep, keepAwake, loadSound, playSound, say, unlockAudio, vibrate } from '../lib/feedback';
@@ -25,7 +28,9 @@
   let phase = $state<Phase>('idle');
   let display = $state('Start');
   let elapsed = $state(0);
-  let lastRun = $state<TimeRun | null>(null);
+  let lastRunId = $state<string | null>(null);
+  let editOpen = $state(false);
+  let editId = $state<string | null>(null);
   let startedAt = 0;
   let timers: number[] = [];
   let frame = 0;
@@ -37,9 +42,21 @@
 
   const byId = $derived(new Map(($parts ?? []).map((p) => [p.id, p])));
   const comboById = $derived(new Map(($combos ?? []).map((c) => [c.id, c])));
-  const players = $derived([...new Set(($runs ?? []).map((r) => r.player).filter(Boolean))] as string[]);
+  // Read from the live list so edits to the last run show up immediately.
+  const lastRun = $derived(lastRunId ? (($runs ?? []).find((r) => r.id === lastRunId) ?? null) : null);
+  const editRun = $derived(editId ? ($runs ?? []).find((r) => r.id === editId) : undefined);
 
-  const filtered = $derived(($runs ?? []).filter((r) => !prefs.comboId || r.comboId === prefs.comboId));
+  // A preselected bey may have been deleted in the meantime.
+  $effect(() => {
+    if ($combos && active.comboId && !$combos.some((c) => c.id === active.comboId)) active.comboId = undefined;
+  });
+
+  function edit(r: TimeRun) {
+    editId = r.id;
+    editOpen = true;
+  }
+
+  const filtered = $derived(($runs ?? []).filter((r) => !active.comboId || r.comboId === active.comboId));
   const best = $derived([...filtered].sort((a, b) => b.ms - a.ms).slice(0, 10));
   const recent = $derived(filtered.slice(0, 20));
   const shown = $derived(prefs.view === 'best' ? best : recent);
@@ -56,7 +73,7 @@
     unlockAudio(); // must happen synchronously inside the tap
     phase = 'countdown';
     display = '…';
-    lastRun = null;
+    lastRunId = null;
     void keepAwake().then((release) => (releaseWakeLock = release));
 
     let program: CountdownProgram = programFor(settings.countdown);
@@ -115,12 +132,12 @@
     const run: TimeRun = {
       id: newId(),
       ms: Math.round(ms),
-      comboId: prefs.comboId,
+      comboId: active.comboId,
       player: settings.lastPlayer.trim() || undefined,
       createdAt: Date.now(),
     };
     await db.runs.add(run);
-    lastRun = run;
+    lastRunId = run.id;
   }
 
   function cancel() {
@@ -155,13 +172,9 @@
 
   async function discard() {
     if (lastRun) await db.runs.delete(lastRun.id);
-    lastRun = null;
+    lastRunId = null;
     phase = 'idle';
     display = 'Start';
-  }
-
-  async function removeRun(r: TimeRun) {
-    if (confirm(`Zeit ${formatTime(r.ms, 2)} s löschen?`)) await db.runs.delete(r.id);
   }
 
   onDestroy(cancel);
@@ -170,15 +183,14 @@
 <h1>Timetrial</h1>
 
 <section class="card stack">
-  <ComboSelect bind:value={prefs.comboId} />
-  <label class="field">
-    <span>Spieler (optional)</span>
-    <input list="players" bind:value={settings.lastPlayer} placeholder="Name" maxlength="30" />
-    <datalist id="players">
-      {#each players as p (p)}<option value={p}></option>{/each}
-    </datalist>
-  </label>
+  <ComboSelect bind:value={active.comboId} />
+  <div>
+    <span class="label">Spieler (optional)</span>
+    <NameInput bind:value={settings.lastPlayer} suggestions={$playerNames ?? []} label="Spieler" />
+  </div>
 </section>
+
+<RunEditor bind:open={editOpen} run={editRun} />
 
 <div class="arena">
   <button
@@ -203,7 +215,10 @@
     <button class="ghost small" onclick={cancel}>Abbrechen</button>
   {:else if phase === 'done' && lastRun}
     <div class="result">
-      <span>{rank === 1 && filtered.length > 1 ? '🏅 Neue Bestzeit!' : `Platz ${rank} von ${filtered.length}`}</span>
+      {#if rank > 0}
+        <span>{rank === 1 && filtered.length > 1 ? '🏅 Neue Bestzeit!' : `Platz ${rank} von ${filtered.length}`}</span>
+      {/if}
+      <button class="ghost small" onclick={() => edit(lastRun!)}>✏️ Bearbeiten</button>
       <button class="ghost small" onclick={discard}>Verwerfen</button>
     </div>
   {/if}
@@ -211,7 +226,7 @@
 
 <section class="card">
   <div class="row" style="margin-bottom: .4rem">
-    <h2 class="grow" style="margin: 0">{prefs.comboId ? comboLabel(prefs.comboId) : 'Alle Beys'}</h2>
+    <h2 class="grow" style="margin: 0">{active.comboId ? comboLabel(active.comboId) : 'Alle Beys'}</h2>
   </div>
   <div class="segmented">
     <button class:active={prefs.view === 'best'} onclick={() => (prefs.view = 'best')}>Bestzeiten</button>
@@ -223,13 +238,15 @@
     <ol class="list">
       {#each shown as r, i (r.id)}
         <li class:highlight={r.id === lastRun?.id}>
-          {#if prefs.view === 'best'}<span class="pos">{i + 1}.</span>{/if}
-          <span class="ms">{formatTime(r.ms, 2)} s</span>
-          <span class="grow small">
-            {#if !prefs.comboId && r.comboId}<span>{comboLabel(r.comboId) || 'gelöschter Bey'}</span><br />{/if}
-            <span class="muted">{r.player ? `${r.player} · ` : ''}{formatDate(r.createdAt)}</span>
-          </span>
-          <button class="icon ghost" title="Löschen" onclick={() => removeRun(r)}>🗑️</button>
+          <button class="run" onclick={() => edit(r)} title="Bearbeiten">
+            {#if prefs.view === 'best'}<span class="pos">{i + 1}.</span>{/if}
+            <span class="ms">{formatTime(r.ms, 2)} s</span>
+            <span class="grow small info">
+              {#if !active.comboId && r.comboId}<span>{comboLabel(r.comboId) || 'gelöschter Bey'}</span><br />{/if}
+              <span class="muted">{r.player ? `${r.player} · ` : ''}{formatDate(r.createdAt)}</span>
+            </span>
+            <span class="edit" aria-hidden="true">✏️</span>
+          </button>
         </li>
       {/each}
     </ol>
@@ -272,7 +289,20 @@
   .pos { width: 1.8rem; color: var(--muted); }
   .ms { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 5rem; }
   li.highlight { background: #ff4d6d14; }
-  li .icon.ghost { border: none; }
+  .list > li { padding: 0; }
+  .run {
+    width: 100%;
+    justify-content: flex-start;
+    gap: .5rem;
+    border: none;
+    background: transparent;
+    padding: .6rem .2rem;
+    text-align: left;
+    border-radius: 0;
+  }
+  .run .info { line-height: 1.3; }
+  .edit { font-size: .85rem; opacity: .5; }
+  .label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .3rem; }
   @keyframes pulse {
     50% { box-shadow: 0 0 0 16px #3ddc9722, 0 20px 50px #0008; }
   }

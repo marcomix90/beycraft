@@ -8,6 +8,8 @@
     locked: { blade: false, ratchet: false, bit: false } as Record<PartType, boolean>,
     deck: null as Selection[] | null,
   });
+  /** Last builder combo handed to the timetrial; visiting Craft alone must not override a choice made there. */
+  let handedOver: string | undefined;
 </script>
 
 <script lang="ts">
@@ -21,6 +23,8 @@
   import type { Combo } from '../lib/types';
   import PartImage from '../components/PartImage.svelte';
   import PartPicker from '../components/PartPicker.svelte';
+  import ComboThumbs from '../components/ComboThumbs.svelte';
+  import { active } from '../lib/selection.svelte';
 
   let picking = $state<PartType | null>(null);
   let nickname = $state('');
@@ -38,6 +42,14 @@
 
   const complete = $derived(PART_TYPES.every((t) => builder.sel[t]));
   const existing = $derived(($combos ?? []).find((c) => sameParts(c, builder.sel)));
+
+  // A newly saved or loaded bey becomes the preselected bey in the timetrial.
+  $effect(() => {
+    if (!$combos) return; // wait until loaded, otherwise the first run looks like a change
+    const id = existing?.id;
+    if (id && id !== handedOver) active.comboId = id;
+    handedOver = id;
+  });
 
   const bestTimes = $derived.by(() => {
     const best = new Map<string, number>();
@@ -78,6 +90,7 @@
       createdAt: Date.now(),
     };
     await db.combos.add(combo);
+    active.comboId = combo.id;
   }
 
   async function saveCurrent() {
@@ -93,6 +106,7 @@
 
   function load(c: Combo) {
     builder.sel = selectionOf(c);
+    active.comboId = c.id;
     builder.deck = null;
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -108,14 +122,6 @@
     }
   }
 </script>
-
-{#snippet thumbs(sel: Selection)}
-  <span class="thumbs" aria-hidden="true">
-    {#each PART_TYPES as t (t)}
-      <PartImage part={sel[t] ? byId.get(sel[t]!) : undefined} type={t} size={28} />
-    {/each}
-  </span>
-{/snippet}
 
 <h1>Beycrafting</h1>
 
@@ -196,7 +202,7 @@
       {#each builder.deck as sel, i (i)}
         <li>
           <span class="badge">{i + 1}</span>
-          {@render thumbs(sel)}
+          <ComboThumbs {sel} />
           <span class="grow">{partsName(sel, byId)}</span>
           {#if ($combos ?? []).some((c) => sameParts(c, sel))}<span class="badge">gespeichert</span>{/if}
         </li>
@@ -222,7 +228,7 @@
             onclick={() => db.combos.update(c.id, { favorite: !c.favorite })}
           >{c.favorite ? '★' : '☆'}</button>
           <button class="ghost grow combo" onclick={() => load(c)} title="In den Baukasten laden">
-            {@render thumbs(selectionOf(c))}
+            <ComboThumbs sel={selectionOf(c)} />
             <span class="combo-text">
               <span class="title">{comboName(c, byId)}</span>
               {#if c.name}<span class="small muted">{partsName(selectionOf(c), byId)}</span>{/if}
@@ -272,7 +278,6 @@
   }
   .lock { padding: .35rem; font-size: .9rem; }
   .lock.on { border-color: var(--accent-2); background: #3a2f12; }
-  .thumbs { display: inline-flex; gap: 2px; flex: 0 0 auto; }
   .big { padding: .9rem; font-size: 1.05rem; }
   .star { color: var(--muted); font-size: 1.2rem; border: none; }
   .star.on { color: var(--accent-2); }

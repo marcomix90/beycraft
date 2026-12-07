@@ -5,6 +5,18 @@
   import { formatTime } from '../lib/format';
   import { settings } from '../lib/settings.svelte';
   import { statsByCombo } from '../lib/stats';
+  import { CHOICES, VOICES, programFor } from '../lib/countdown';
+  import { loadSound, playSound, unlockAudio } from '../lib/feedback';
+
+  let stopPreview = () => {};
+
+  async function preview(id: string) {
+    unlockAudio();
+    const audio = programFor(id).audio;
+    if (!audio) return;
+    stopPreview();
+    stopPreview = playSound(await loadSound(audio.url), audio.offset, audio.gain).stop;
+  }
 
   let status = $state('');
   let fileInput: HTMLInputElement;
@@ -89,9 +101,18 @@
 
 <section class="card stack">
   <h2>Countdown</h2>
-  <label class="check"><input type="checkbox" bind:checked={settings.beeps} /> Signaltöne</label>
-  <label class="check"><input type="checkbox" bind:checked={settings.speech} /> Sprachausgabe („Three, two, one, let it rip!“)</label>
-  <label class="check"><input type="checkbox" bind:checked={settings.vibrate} /> Vibration</label>
+  {#each CHOICES as choice (choice.id)}
+    <div class="row">
+      <label class="check grow">
+        <input type="radio" name="countdown" value={choice.id} bind:group={settings.countdown} />
+        {choice.label}
+      </label>
+      {#if VOICES.some((v) => v.id === choice.id)}
+        <button class="icon ghost" style="padding: .15rem .6rem" onclick={() => preview(choice.id)} aria-label="{choice.label} anhören">▶</button>
+      {/if}
+    </div>
+  {/each}
+  <label class="check" style="margin-top: .8rem"><input type="checkbox" bind:checked={settings.vibrate} /> Vibration</label>
 </section>
 
 <section class="card stack">

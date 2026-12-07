@@ -9,23 +9,18 @@
   import { comboName } from '../lib/combo';
   import { combos, parts, runs } from '../lib/data';
   import { db, newId } from '../lib/db';
-  import { beep, keepAwake, say, unlockAudio, vibrate } from '../lib/feedback';
+  import { BEEPS, VOICES, programFor, type CountdownProgram } from '../lib/countdown';
+  import { beep, keepAwake, loadSound, playSound, say, unlockAudio, vibrate } from '../lib/feedback';
   import { formatDate, formatTime } from '../lib/format';
   import { settings } from '../lib/settings.svelte';
   import type { TimeRun } from '../lib/types';
 
   type Phase = 'idle' | 'countdown' | 'running' | 'done';
 
-  // Countdown steps: text, start offset in ms. The timer starts at "RIP!".
-  const STEPS = [
-    { text: '3', at: 0, freq: 440, speak: 'Three' },
-    { text: '2', at: 1000, freq: 440, speak: 'Two' },
-    { text: '1', at: 2000, freq: 440, speak: 'One' },
-    { text: 'Let it', at: 3000, freq: 660, speak: 'Let it rip!' },
-  ];
-  const RIP_AT = 3600;
   /** Taps right after the start are ignored so a double tap doesn't stop the run. */
   const STOP_GUARD_MS = 600;
+  /** Wait at most this long for a recording that is still loading; then fall back to beeps. */
+  const LOAD_WAIT_MS = 500;
 
   let phase = $state<Phase>('idle');
   let display = $state('Start');
@@ -34,7 +29,11 @@
   let startedAt = 0;
   let timers: number[] = [];
   let frame = 0;
+  let stopSound: () => void = () => {};
   let releaseWakeLock: () => void = () => {};
+
+  // Load the recordings in the background so the countdown starts without delay.
+  for (const v of VOICES) loadSound(v.audio!.url).catch(() => {});
 
   const byId = $derived(new Map(($parts ?? []).map((p) => [p.id, p])));
   const comboById = $derived(new Map(($combos ?? []).map((c) => [c.id, c])));
@@ -53,30 +52,53 @@
     return c ? comboName(c, byId) : '';
   }
 
-  function start() {
-    unlockAudio();
+  async function start() {
+    unlockAudio(); // must happen synchronously inside the tap
     phase = 'countdown';
+    display = '…';
     lastRun = null;
     void keepAwake().then((release) => (releaseWakeLock = release));
-    for (const step of STEPS) {
-      timers.push(window.setTimeout(() => {
-        display = step.text;
-        if (settings.beeps) beep(step.freq);
-        if (settings.speech) say(step.speak);
-        if (settings.vibrate) vibrate(60);
-      }, step.at));
+
+    let program: CountdownProgram = programFor(settings.countdown);
+    // t0 = performance.now() value at which countdown time 0 is heard.
+    let t0 = performance.now() + 60;
+    if (program.audio) {
+      const timeout = new Promise<null>((r) => setTimeout(() => r(null), LOAD_WAIT_MS));
+      const buffer = await Promise.race([loadSound(program.audio.url).catch(() => null), timeout]);
+      if (phase !== 'countdown') return; // cancelled while loading
+      if (buffer) {
+        const playback = playSound(buffer, program.audio.offset, program.audio.gain);
+        stopSound = playback.stop;
+        t0 = playback.heardAt;
+      } else {
+        program = BEEPS;
+        t0 = performance.now() + 60;
+      }
     }
-    timers.push(window.setTimeout(rip, RIP_AT));
+
+    const at = (ms: number, fn: () => void) =>
+      timers.push(window.setTimeout(fn, Math.max(0, t0 + ms - performance.now())));
+    for (const cue of program.cues) {
+      at(cue.at, () => {
+        display = cue.text;
+        if (program.beeps && cue.beep) beep(cue.beep);
+        if (program.speech && cue.speak) say(cue.speak);
+        if (settings.vibrate) vibrate(60);
+      });
+    }
+    // The timer starts exactly when "Rip" is heard, even if the timeout fires a bit late.
+    const ripAt = t0 + program.ripAt;
+    at(program.ripAt, () => rip(ripAt, program.beeps));
   }
 
-  function rip() {
-    startedAt = performance.now();
+  function rip(at: number, withBeep = false) {
+    startedAt = at;
     phase = 'running';
     display = 'RIP!';
-    if (settings.beeps) beep(990, 0.4);
+    if (withBeep) beep(990, 0.4);
     if (settings.vibrate) vibrate(200);
     const tick = () => {
-      elapsed = performance.now() - startedAt;
+      elapsed = Math.max(0, performance.now() - startedAt);
       frame = requestAnimationFrame(tick);
     };
     tick();
@@ -104,6 +126,8 @@
   function cancel() {
     timers.forEach(clearTimeout);
     timers = [];
+    stopSound();
+    stopSound = () => {};
     cancelAnimationFrame(frame);
     releaseWakeLock();
     phase = 'idle';
@@ -113,7 +137,7 @@
   function press() {
     if (phase === 'idle' || phase === 'done') {
       timers = [];
-      start();
+      void start();
     } else if (phase === 'running') {
       void stop();
     }

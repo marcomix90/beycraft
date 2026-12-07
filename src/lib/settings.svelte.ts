@@ -1,15 +1,15 @@
 // Device-local preferences (not part of the backup).
 
 interface Settings {
-  speech: boolean;
-  beeps: boolean;
+  /** Countdown variant, see countdown.ts. */
+  countdown: string;
   vibrate: boolean;
   ownedOnly: boolean;
   lastPlayer: string;
 }
 
 const KEY = 'beycraft-settings';
-const defaults: Settings = { speech: false, beeps: true, vibrate: true, ownedOnly: true, lastPlayer: '' };
+const defaults: Settings = { countdown: 'random', vibrate: true, ownedOnly: true, lastPlayer: '' };
 
 function load(): Settings {
   try {

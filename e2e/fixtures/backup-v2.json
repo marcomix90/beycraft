@@ -1,0 +1,26 @@
+{
+  "format": "beycraft-backup",
+  "version": 2,
+  "exportedAt": "2026-12-06T20:00:00.000Z",
+  "parts": [
+    { "id": "blade:dran-sword", "type": "blade", "name": "Dran Sword", "owned": 1 },
+    { "id": "ratchet:3-60", "type": "ratchet", "name": "3-60", "owned": 1 },
+    { "id": "bit:flat", "type": "bit", "name": "Flat", "abbr": "F", "owned": 1 }
+  ],
+  "partImages": [],
+  "combos": [
+    { "id": "c1", "bladeId": "blade:dran-sword", "ratchetId": "ratchet:3-60", "bitId": "bit:flat", "favorite": false, "createdAt": 1765051200000 }
+  ],
+  "runs": [
+    { "id": "r1", "ms": 41230, "comboId": "c1", "player": "Anna", "createdAt": 1765051300000 },
+    { "id": "r2", "ms": 38900, "player": "Ben", "createdAt": 1765051400000 }
+  ],
+  "tournaments": [
+    {
+      "id": "t1", "name": "Altes Turnier", "winsNeeded": 1,
+      "players": [{ "id": "p1", "name": "Anna", "comboId": "c1" }, { "id": "p2", "name": "Ben" }],
+      "rounds": [[{ "a": "p1", "b": "p2", "winsA": 1, "winsB": 0, "winner": "p1" }]],
+      "championId": "p1", "createdAt": 1765051500000, "finishedAt": 1765051600000
+    }
+  ]
+}

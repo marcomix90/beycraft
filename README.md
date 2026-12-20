@@ -18,16 +18,32 @@ Bewusst sind keine offiziellen Produktbilder enthalten, weil sie urheberrechtlic
 npm install
 npm run dev      # Dev-Server
 npm test         # Unit-Tests (Vitest)
-npm run check    # Typprüfung
+npm run test:e2e # Browsertests (Playwright, baut die App vorher)
+npm run check    # Typprüfung (App und Browsertests)
 npm run build    # Produktions-Build nach dist/
 npm run icons    # PWA-Icons aus public/favicon.svg erzeugen
 ```
 
 Technik: Vite, Svelte 5, TypeScript, Dexie (IndexedDB) und vite-plugin-pwa.
 
+### Browsertests
+
+Die Tests in [e2e/](e2e/) steuern die App mit Playwright im installierten Google Chrome
+(Handy-Format 390 × 844). Sie decken Sammlung, Beycrafting, Fotos und Ausführungen,
+Timetrial inklusive Countdown-Timing, Turniere, Arenen, Sicherungen, das Datenbank-Update
+und den Offline-Betrieb ab. Jeder Test schlägt fehl, sobald die App einen Fehler in der
+Browser-Konsole meldet.
+
+- `npx playwright test e2e/timetrial.spec.ts` – nur eine Datei
+- `npx playwright test --ui` – interaktiv mit Zeitleiste
+- `npx playwright show-trace test-results/…/trace.zip` – Aufzeichnung eines fehlgeschlagenen Tests
+
+Ohne installiertes Chrome: `npx playwright install chromium` und in
+[playwright.config.ts](playwright.config.ts) die Zeile `channel: 'chrome'` entfernen.
+
 ## Deployment
 
-Jeder Push auf `main` baut die App über GitHub Actions und veröffentlicht sie auf GitHub Pages:
+Jeder Push auf `main` prüft die App (Typprüfung, Unit- und Browsertests), baut sie über GitHub Actions und veröffentlicht sie auf GitHub Pages – nur wenn alle Tests bestehen:
 `https://<user>.github.io/beycraft/`.
 
 Einmalig einzurichten: Im Repository unter **Settings → Pages → Build and deployment → Source** die Option **GitHub Actions** wählen.

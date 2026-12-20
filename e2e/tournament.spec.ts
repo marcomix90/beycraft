@@ -32,9 +32,13 @@ test('KO-Turnier mit Freilosen bis zum Sieger, Korrektur setzt spätere Runden z
   await expect(page.locator('.round-tabs button')).toHaveText(['Viertelfinale', 'Halbfinale', 'Finale']);
   await expect(page.locator('.match.bye')).toHaveCount(3);
 
-  // Always let the upper player win until there is a champion.
-  for (let i = 0; i < 30 && !(await page.locator('.champion').count()); i++) {
-    await page.locator('button.plus:not([disabled])').first().click();
+  // Always let the upper player win until there is a champion. Saving and showing a
+  // result takes a moment (slow CI machines): never wait long for a button that may
+  // just have been disabled by the last click.
+  for (let i = 0; i < 80 && !(await page.locator('.champion').count()); i++) {
+    const plus = page.locator('button.plus:not([disabled])').first();
+    if (await plus.count()) await plus.click({ timeout: 1000 }).catch(() => {});
+    await page.waitForTimeout(150);
   }
   await expect(page.locator('.champion')).toBeVisible();
   const champion = await page.locator('.champion .name').innerText();

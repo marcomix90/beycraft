@@ -67,13 +67,24 @@ export function playSound(buffer: AudioBuffer, offset: number, gain = 1): Playba
   source.buffer = buffer;
   volume.gain.value = gain;
   source.connect(volume).connect(c.destination);
-  const ended = new Promise<void>((resolve) => (source.onended = () => resolve()));
+
+  // "ended" normally comes from the audio engine. If audio output stalls (another app
+  // takes over the sound, a busy device), that event may never fire: then the end is
+  // assumed shortly after the recording's length, so nothing waits forever.
+  let finish!: () => void;
+  const ended = new Promise<void>((resolve) => (finish = resolve));
+  const lengthMs = (buffer.duration - offset / 1000) * 1000;
+  const fallback = window.setTimeout(() => finish(), lengthMs + 1500);
+  void ended.then(() => clearTimeout(fallback));
+  source.onended = () => finish();
+
   source.start(when, offset / 1000);
   return {
     heardAt: contextToPerformanceTime(c, when),
     ended,
     stop: () => {
       try { source.stop(); } catch { /* already stopped */ }
+      finish();
     },
   };
 }

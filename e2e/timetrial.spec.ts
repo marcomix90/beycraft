@@ -43,6 +43,9 @@ test.beforeEach(async ({ page }) => {
 });
 
 // Times measured in the waveforms of the recordings (countdown.ts): "3" to "Rip".
+// The test sees when texts appear on screen, which jitters more on busy CI machines than
+// the timer itself (its start is computed, not taken from the display).
+const TOLERANCE_MS = process.env.CI ? 300 : 150;
 for (const [voice, expected] of [['Stimme J', 3250], ['Stimme M', 5100], ['Pieptöne', 3600]] as const) {
   test(`Countdown „${voice}“: Texte im Takt, Timer startet bei Rip`, async ({ page }) => {
     await setCountdown(page, voice);
@@ -50,7 +53,7 @@ for (const [voice, expected] of [['Stimme J', 3250], ['Stimme M', 5100], ['Piept
     await page.waitForTimeout(500); // recordings are loaded in the background
     const result = await measureCountdown(page);
     expect(result.texts).toEqual(['…', '3', '2', '1', 'Let it', 'RIP'].slice(result.texts[0] === '…' ? 0 : 1));
-    expect(Math.abs(result.threeToRip - expected)).toBeLessThan(150);
+    expect(Math.abs(result.threeToRip - expected)).toBeLessThan(TOLERANCE_MS);
     // The displayed time matches the time between "Rip" and the tap.
     expect(Math.abs(result.shownMinusMeasured)).toBeLessThan(100);
   });

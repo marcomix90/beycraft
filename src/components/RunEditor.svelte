@@ -3,20 +3,23 @@
   import { db } from '../lib/db';
   import { formatDate, formatTime } from '../lib/format';
   import type { TimeRun } from '../lib/types';
+  import ArenaSelect from './ArenaSelect.svelte';
   import ComboSelect from './ComboSelect.svelte';
   import NameInput from './NameInput.svelte';
   import Sheet from './Sheet.svelte';
 
-  // Correct bey and player of a stored time.
+  // Correct bey, arena and player of a stored time.
   let { open = $bindable(), run }: { open: boolean; run: TimeRun | undefined } = $props();
 
   let comboId = $state<string | undefined>();
+  let arenaId = $state<string | undefined>();
   let player = $state('');
 
   // Load the run's values each time the editor opens.
   $effect(() => {
     if (open && run) {
       comboId = run.comboId;
+      arenaId = run.arenaId;
       player = run.player ?? '';
     }
   });
@@ -24,7 +27,7 @@
   async function save() {
     if (!run) return;
     // Dexie removes properties that are set to undefined.
-    await db.runs.update(run.id, { comboId, player: player.trim() || undefined });
+    await db.runs.update(run.id, { comboId, arenaId: arenaId ?? run.arenaId, player: player.trim() || undefined });
     open = false;
   }
 
@@ -41,6 +44,7 @@
     <div class="stack">
       <p class="time">{formatTime(run.ms, 2)} s <span class="small muted">· {formatDate(run.createdAt)}</span></p>
       <ComboSelect bind:value={comboId} />
+      <ArenaSelect bind:value={arenaId} />
       <div>
         <span class="label">Spieler</span>
         <NameInput bind:value={player} suggestions={$playerNames ?? []} label="Spieler" />

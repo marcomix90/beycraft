@@ -5,11 +5,13 @@
 
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import ArenaSelect from '../components/ArenaSelect.svelte';
   import ComboSelect from '../components/ComboSelect.svelte';
+  import { activeArenas } from '../lib/arena';
   import NameInput from '../components/NameInput.svelte';
   import RunEditor from '../components/RunEditor.svelte';
   import { comboName } from '../lib/combo';
-  import { combos, parts, playerNames, runs } from '../lib/data';
+  import { arenas, combos, parts, playerNames, runs } from '../lib/data';
   import { active } from '../lib/selection.svelte';
   import { db, newId } from '../lib/db';
   import { BEEPS, VOICES, programFor, type CountdownProgram } from '../lib/countdown';
@@ -56,7 +58,19 @@
     editOpen = true;
   }
 
-  const filtered = $derived(($runs ?? []).filter((r) => !active.comboId || r.comboId === active.comboId));
+  // Without a valid choice (first start, arena archived or deleted) use the first active arena.
+  $effect(() => {
+    const usable = $arenas ? activeArenas($arenas) : undefined;
+    if (usable?.length && !usable.some((a) => a.id === settings.arenaId)) settings.arenaId = usable[0].id;
+  });
+  const arena = $derived(($arenas ?? []).find((a) => a.id === settings.arenaId));
+
+  // Times of different arenas are not comparable: the list only shows the selected arena.
+  const filtered = $derived(
+    ($runs ?? []).filter(
+      (r) => r.arenaId === settings.arenaId && (!active.comboId || r.comboId === active.comboId),
+    ),
+  );
   const best = $derived([...filtered].sort((a, b) => b.ms - a.ms).slice(0, 10));
   const recent = $derived(filtered.slice(0, 20));
   const shown = $derived(prefs.view === 'best' ? best : recent);
@@ -132,6 +146,7 @@
     const run: TimeRun = {
       id: newId(),
       ms: Math.round(ms),
+      arenaId: settings.arenaId,
       comboId: active.comboId,
       player: settings.lastPlayer.trim() || undefined,
       createdAt: Date.now(),
@@ -184,6 +199,7 @@
 
 <section class="card stack">
   <ComboSelect bind:value={active.comboId} />
+  <ArenaSelect bind:value={() => settings.arenaId, (v) => (settings.arenaId = v ?? '')} />
   <div>
     <span class="label">Spieler (optional)</span>
     <NameInput bind:value={settings.lastPlayer} suggestions={$playerNames ?? []} label="Spieler" />
@@ -226,7 +242,10 @@
 
 <section class="card">
   <div class="row" style="margin-bottom: .4rem">
-    <h2 class="grow" style="margin: 0">{active.comboId ? comboLabel(active.comboId) : 'Alle Beys'}</h2>
+    <h2 class="grow" style="margin: 0">
+      {active.comboId ? comboLabel(active.comboId) : 'Alle Beys'}
+      <span class="small muted arena-name">{arena?.name ?? ''}</span>
+    </h2>
   </div>
   <div class="segmented">
     <button class:active={prefs.view === 'best'} onclick={() => (prefs.view = 'best')}>Bestzeiten</button>
@@ -302,6 +321,7 @@
   }
   .run .info { line-height: 1.3; }
   .edit { font-size: .85rem; opacity: .5; }
+  .arena-name { display: block; font-weight: 400; margin-top: .15rem; }
   .label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .3rem; }
   @keyframes pulse {
     50% { box-shadow: 0 0 0 16px #3ddc9722, 0 20px 50px #0008; }

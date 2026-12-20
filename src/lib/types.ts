@@ -30,9 +30,20 @@ export interface Combo {
   createdAt: number;
 }
 
+export interface Arena {
+  /** Prefixed with "arena:" so photos can share the image table with parts. */
+  id: string;
+  name: string;
+  createdAt: number;
+  /** No longer offered for new times and tournaments; kept for history. */
+  archived?: boolean;
+}
+
 export interface TimeRun {
   id: string;
   ms: number;
+  /** Every time belongs to an arena (older data is assigned to the first one). */
+  arenaId: string;
   comboId?: string;
   player?: string;
   createdAt: number;
@@ -51,12 +62,20 @@ export interface Match {
   winsA: number;
   winsB: number;
   winner: string | null;
+  /** Arena this match is played in (not set for byes). */
+  arenaId?: string;
 }
+
+/** random = balanced random arena per match; fixed = every match in `arenaId`. */
+export type ArenaMode = 'random' | 'fixed';
 
 export interface Tournament {
   id: string;
   name: string;
   winsNeeded: number;
+  arenaMode: ArenaMode;
+  /** The arena for mode "fixed". */
+  arenaId?: string;
   players: Player[];
   /** rounds[0] is the first round; the last round holds the final. */
   rounds: Match[][];

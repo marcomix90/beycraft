@@ -8,8 +8,9 @@
   import type { Part, PartType } from '../lib/types';
   import PartDetail from '../components/PartDetail.svelte';
   import PartImage from '../components/PartImage.svelte';
+  import ArenaManager from '../components/ArenaManager.svelte';
 
-  let tab = $state<PartType>('blade');
+  let tab = $state<PartType | 'arena'>('blade');
   let detailOpen = $state(false);
   let detailId = $state<string | null>(null);
   const detailPart = $derived(detailId ? ($parts ?? []).find((p) => p.id === detailId) : undefined);
@@ -42,16 +43,17 @@
     e.preventDefault();
     error = '';
     const name = newName.trim();
-    if (!name) return;
-    if (all.some((p) => p.type === tab && p.name.toLowerCase() === name.toLowerCase())) {
+    const type = tab;
+    if (!name || type === 'arena') return;
+    if (all.some((p) => p.type === type && p.name.toLowerCase() === name.toLowerCase())) {
       error = 'Dieses Teil gibt es schon.';
       return;
     }
     await db.parts.add({
-      id: `${tab}:custom-${slug(name)}-${Date.now().toString(36)}`,
-      type: tab,
+      id: `${type}:custom-${slug(name)}-${Date.now().toString(36)}`,
+      type,
       name,
-      abbr: tab === 'bit' ? newAbbr.trim() || undefined : undefined,
+      abbr: type === 'bit' ? newAbbr.trim() || undefined : undefined,
       owned: 1,
       custom: true,
     });
@@ -86,10 +88,14 @@
       {PART_LABEL[t]} <span class="badge">{ownedByType[t] ?? 0}</span>
     </button>
   {/each}
+  <button class:active={tab === 'arena'} onclick={() => (tab = 'arena')}>Arenen</button>
 </div>
 
 <div class="spacer"></div>
 
+{#if tab === 'arena'}
+<ArenaManager />
+{:else}
 <section class="card">
   <div class="row">
     <input class="grow" type="search" placeholder="Suchen…" bind:value={search} />
@@ -148,6 +154,7 @@
   </form>
   {#if error}<p class="small" style="color: #ff8fa3; margin: .5rem 0 0">{error}</p>{/if}
 </section>
+{/if}
 
 <style>
   .thumb {

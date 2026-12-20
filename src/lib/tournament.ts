@@ -1,5 +1,5 @@
 import { shuffle } from './combo';
-import type { Match, Player, Tournament } from './types';
+import type { ArenaMode, Match, Player, Tournament } from './types';
 
 const emptyMatch = (): Match => ({ a: null, b: null, winsA: 0, winsB: 0, winner: null });
 
@@ -49,7 +49,8 @@ export function propagate(rounds: Match[][], winsNeeded: number): Match[][] {
         const a = next[r - 1][i * 2].winner;
         const b = next[r - 1][i * 2 + 1].winner;
         if (a !== m.a || b !== m.b) {
-          Object.assign(m, emptyMatch(), { a, b });
+          // New pairing: scores start over, the drawn arena stays.
+          Object.assign(m, emptyMatch(), { a, b, arenaId: m.arenaId });
         }
       }
       m.winner = decideWinner(m, r === 0, winsNeeded);
@@ -111,4 +112,41 @@ export function matchWinsByPlayer(t: Tournament): Map<string, number> {
     }
   }
   return wins;
+}
+
+/** A first-round match with only one player is a bye: it is never played. */
+const isBye = (round: number, m: Match) => round === 0 && !m.b;
+
+/**
+ * Sets the arena of every playable match. "fixed": all in `fixedId`. "random": per round
+ * the matches are spread evenly over `arenaIds` (counts differ by at most one) in random
+ * order, so two matches of a round can be played at the same time when possible.
+ */
+export function assignArenas(
+  rounds: Match[][],
+  mode: ArenaMode,
+  arenaIds: string[],
+  fixedId?: string,
+  rand = Math.random,
+): Match[][] {
+  if (!arenaIds.length && !fixedId) return rounds;
+  const random = mode === 'random' && arenaIds.length > 0;
+  return rounds.map((round, r) => {
+    const playable = round.filter((m) => !isBye(r, m)).length;
+    let pool: string[] = [];
+    if (random) {
+      while (pool.length < playable) pool.push(...shuffle(arenaIds, rand));
+      pool = shuffle(pool.slice(0, playable), rand);
+    }
+    return round.map((m) => {
+      if (isBye(r, m)) return { ...m, arenaId: undefined };
+      return { ...m, arenaId: random ? pool.pop() : (fixedId ?? arenaIds[0]) };
+    });
+  });
+}
+
+/** Changes the arena of one match (e.g. because the drawn arena is in use). */
+export function setMatchArena(t: Tournament, round: number, index: number, arenaId: string): Tournament {
+  const rounds = t.rounds.map((r, ri) => r.map((m, mi) => (ri === round && mi === index ? { ...m, arenaId } : m)));
+  return { ...t, rounds };
 }

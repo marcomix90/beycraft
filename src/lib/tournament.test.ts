@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createBracket, matchWinsByPlayer, nextPowerOfTwo, roundName, scoreMatch } from './tournament';
+import { assignArenas, createBracket, matchWinsByPlayer, nextPowerOfTwo, roundName, scoreMatch, setMatchArena } from './tournament';
 import type { Player, Tournament } from './types';
 
 const players = (n: number): Player[] =>
@@ -8,7 +8,8 @@ const players = (n: number): Player[] =>
 const tournament = (n: number, winsNeeded = 1): Tournament => {
   const ps = players(n);
   return {
-    id: 't', name: 'Test', winsNeeded, players: ps, rounds: createBracket(ps),
+    id: 't', name: 'Test', winsNeeded, arenaMode: 'random', players: ps,
+    rounds: assignArenas(createBracket(ps), 'random', ['arena:1', 'arena:2']),
     championId: null, createdAt: 0,
   };
 };
@@ -100,5 +101,60 @@ describe('roundName', () => {
       'Achtelfinale', 'Viertelfinale', 'Halbfinale', 'Finale',
     ]);
     expect(roundName(0, 5)).toBe('Runde 1');
+  });
+});
+
+describe('assignArenas', () => {
+  const arenas = ['arena:1', 'arena:2'];
+
+  it.each([2, 3, 5, 6, 8, 11, 16])('random: %i players, every round evenly spread', (n) => {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const rounds = assignArenas(createBracket(players(n)), 'random', arenas);
+      rounds.forEach((round, r) => {
+        const playable = round.filter((m) => !(r === 0 && !m.b));
+        const counts = arenas.map((a) => playable.filter((m) => m.arenaId === a).length);
+        expect(counts.reduce((x, y) => x + y, 0)).toBe(playable.length);
+        expect(Math.abs(counts[0] - counts[1])).toBeLessThanOrEqual(1);
+        // Byes are not played, so they get no arena.
+        round.filter((m) => r === 0 && !m.b).forEach((m) => expect(m.arenaId).toBeUndefined());
+      });
+    }
+  });
+
+  it('random: both arenas occur across many draws', () => {
+    const finals = new Set(
+      Array.from({ length: 40 }, () => assignArenas(createBracket(players(4)), 'random', arenas).at(-1)![0].arenaId),
+    );
+    expect(finals).toEqual(new Set(arenas));
+  });
+
+  it('fixed: every playable match in the chosen arena', () => {
+    const rounds = assignArenas(createBracket(players(5)), 'fixed', arenas, 'arena:2');
+    const ids = rounds.flatMap((round, r) => round.filter((m) => !(r === 0 && !m.b)).map((m) => m.arenaId));
+    expect(new Set(ids)).toEqual(new Set(['arena:2']));
+  });
+
+  it('does not loop forever without arenas', () => {
+    const rounds = createBracket(players(4));
+    expect(assignArenas(rounds, 'random', [])).toBe(rounds);
+  });
+
+  it('keeps the arena when a result is corrected', () => {
+    let t = tournament(4, 1);
+    const finalArena = t.rounds[1][0].arenaId;
+    t = scoreMatch(t, 0, 0, 'a', 1);
+    t = scoreMatch(t, 0, 1, 'a', 1);
+    t = scoreMatch(t, 0, 0, 'a', -1); // correction resets the final
+    t = scoreMatch(t, 0, 0, 'b', 1);
+    expect(t.rounds[1][0].winsA).toBe(0);
+    expect(t.rounds[1][0].arenaId).toBe(finalArena);
+  });
+
+  it('setMatchArena changes only that match', () => {
+    const t = tournament(4, 1);
+    const changed = setMatchArena(t, 0, 1, 'arena:9');
+    expect(changed.rounds[0][1].arenaId).toBe('arena:9');
+    expect(changed.rounds[0][0].arenaId).toBe(t.rounds[0][0].arenaId);
+    expect(t.rounds[0][1].arenaId).not.toBe('arena:9'); // original untouched
   });
 });

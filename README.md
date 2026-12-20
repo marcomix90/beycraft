@@ -6,7 +6,8 @@ Eine PWA rund um Beyblade X. Sie läuft offline und lässt sich auf dem Handy in
 - **Sammlung**: Markieren, welche Teile ihr besitzt. Fehlende Teile lassen sich selbst anlegen. Zu jedem Teil kann man ein eigenes Foto aufnehmen (es bleibt auf dem Gerät) und den Namen im Beyblade-Wiki nachschlagen.
 - **Timetrial**: „3, 2, 1, Let it Rip!“-Countdown, wahlweise mit eigenen Sprachaufnahmen, Pieptönen oder Computerstimme. Der Timer startet genau bei „Rip“. Ein Tipp auf denselben Button stoppt ihn. Zeiten werden pro Bey und Spieler gespeichert.
 - **Turnier**: KO-Turnier mit zufälligem Turnierbaum, Freilosen und 1 bis 5 nötigen Siegen pro Runde. Ergebnisse lassen sich korrigieren, laufende Turniere bleiben gespeichert.
-- **Statistik**: Turniersiege, Matchsiege und Zeiten pro Bey.
+- **Arenen**: Mehrere Arenen mit eigenem Foto (Sammlung → Arenen). Zeiten werden pro Arena gewertet; Turniere laufen in einer festen Arena oder mit zufälliger, gleichmäßig verteilter Arena je Match.
+- **Statistik**: Zeiten pro Bey getrennt nach Arena, Turnier- und Matchsiege pro Bey über alle Arenen.
 - **Daten**: Alles wird lokal im Browser gespeichert (IndexedDB). Export und Import als JSON dienen als Sicherung oder zum Umzug auf ein anderes Gerät. Die Fotos sind in der Sicherung enthalten.
 
 Bewusst sind keine offiziellen Produktbilder enthalten, weil sie urheberrechtlich geschützt sind. Fotos macht jeder selbst von seinen eigenen Teilen.

@@ -1,11 +1,14 @@
 <script lang="ts">
   import { liveQuery } from 'dexie';
+  import ArenaImage from '../components/ArenaImage.svelte';
   import CountdownButton from '../components/CountdownButton.svelte';
+  import Sheet from '../components/Sheet.svelte';
+  import { activeArenas } from '../lib/arena';
   import { comboName } from '../lib/combo';
-  import { combos, parts } from '../lib/data';
+  import { arenas, combos, parts } from '../lib/data';
   import { db } from '../lib/db';
   import { go } from '../lib/router.svelte';
-  import { roundName, scoreMatch } from '../lib/tournament';
+  import { roundName, scoreMatch, setMatchArena } from '../lib/tournament';
   import type { Match, Tournament } from '../lib/types';
 
   let { id }: { id: string } = $props();
@@ -26,6 +29,28 @@
   const byId = $derived(new Map(($parts ?? []).map((p) => [p.id, p])));
   const comboById = $derived(new Map(($combos ?? []).map((c) => [c.id, c])));
   const playerById = $derived(new Map((t?.players ?? []).map((p) => [p.id, p])));
+  const arenaById = $derived(new Map(($arenas ?? []).map((a) => [a.id, a])));
+  const usableArenas = $derived(activeArenas($arenas ?? []));
+
+  // Changing the arena of one match (e.g. the drawn arena is in use).
+  let arenaPick = $state<{ round: number; index: number } | null>(null);
+  let arenaSheetOpen = $state(false);
+  const pickedMatch = $derived(arenaPick && t ? t.rounds[arenaPick.round][arenaPick.index] : undefined);
+
+  function openArenaPick(round: number, index: number) {
+    arenaPick = { round, index };
+    arenaSheetOpen = true;
+  }
+
+  async function chooseArena(arenaId: string) {
+    if (t && arenaPick) await db.tournaments.put(setMatchArena(t, arenaPick.round, arenaPick.index, arenaId));
+    arenaSheetOpen = false;
+  }
+
+  function redraw() {
+    const others = usableArenas.filter((a) => a.id !== pickedMatch?.arenaId);
+    if (others.length) void chooseArena(others[Math.floor(Math.random() * others.length)].id);
+  }
 
   /** First round that still has a match to play. */
   const activeRound = $derived.by(() => {
@@ -80,6 +105,7 @@
   </div>
   <p class="muted small" style="margin-top: .4rem">
     {t.players.length} Spieler · {t.winsNeeded} {t.winsNeeded === 1 ? 'Sieg' : 'Siege'} zum Weiterkommen
+    · Arena: {t.arenaMode === 'random' ? 'zufällig je Match' : (arenaById.get(t.arenaId ?? '')?.name ?? '?')}
   </p>
 
   {#if champion}
@@ -112,6 +138,14 @@
         </div>
       {:else}
         <div class="card match" class:done={m.winner}>
+          {#if m.arenaId}
+            {@const arena = arenaById.get(m.arenaId)}
+            <button class="arena-chip" onclick={() => openArenaPick(round, i)} aria-label="Arena: {arena?.name ?? '?'}, ändern">
+              <ArenaImage {arena} size={22} />
+              <span class="grow">{arena?.name ?? '?'}</span>
+              <span class="edit" aria-hidden="true">✏️</span>
+            </button>
+          {/if}
           {#each ['a', 'b'] as const as side (side)}
             {@const pid = m[side]}
             {@const wins = side === 'a' ? m.winsA : m.winsB}
@@ -149,6 +183,9 @@
                     {#if m.a && m.b}<b>{side === 'a' ? m.winsA : m.winsB}</b>{/if}
                   </span>
                 {/each}
+                {#if m.arenaId}
+                  <span class="tarena"><ArenaImage arena={arenaById.get(m.arenaId)} size={14} />{arenaById.get(m.arenaId)?.name ?? '?'}</span>
+                {/if}
               </button>
             {/each}
           </div>
@@ -161,6 +198,23 @@
   <button class="danger full" onclick={remove}>Turnier löschen</button>
   <div style="height: 4rem"></div>
   <CountdownButton />
+
+  <Sheet bind:open={arenaSheetOpen} title="Arena für dieses Match">
+    <div class="arena-list">
+      {#each usableArenas as a (a.id)}
+        <button class="arena-option" class:selected={a.id === pickedMatch?.arenaId} onclick={() => chooseArena(a.id)}>
+          <ArenaImage arena={a} size={48} />
+          <span class="grow">{a.name}</span>
+        </button>
+      {/each}
+      {#if usableArenas.length > 1}
+        <button class="arena-option" onclick={redraw}>
+          <span class="dice" aria-hidden="true">🎲</span>
+          <span class="grow">Andere Arena auslosen</span>
+        </button>
+      {/if}
+    </div>
+  </Sheet>
 {/if}
 
 <style>
@@ -200,5 +254,36 @@
   }
   .tside { display: flex; gap: .4rem; padding: .35rem .5rem; text-align: left; }
   .tside + .tside { border-top: 1px solid var(--border); }
+  .tarena {
+    display: flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .2rem .5rem;
+    font-size: .7rem;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .arena-chip {
+    width: 100%;
+    justify-content: flex-start;
+    gap: .45rem;
+    border: none;
+    background: transparent;
+    padding: .35rem 0 .3rem;
+    font-size: .8rem;
+    color: var(--muted);
+    border-bottom: 1px dashed var(--border);
+    border-radius: 0;
+    text-align: left;
+  }
+  .arena-chip .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .arena-chip .edit { font-size: .7rem; opacity: .6; }
+  .arena-list { display: grid; gap: .4rem; }
+  .arena-option { justify-content: flex-start; gap: .8rem; padding: .5rem .6rem; text-align: left; }
+  .arena-option.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .dice { width: 48px; text-align: center; font-size: 1.6rem; }
   .tside.winner { background: #3ddc9722; font-weight: 600; }
 </style>

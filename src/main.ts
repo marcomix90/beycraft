@@ -1,9 +1,10 @@
 import { mount } from 'svelte';
 import './app.css';
 import App from './App.svelte';
-import { seedCatalog } from './lib/db';
+import { ensureArenas, seedCatalog } from './lib/db';
 
 await seedCatalog();
+await ensureArenas();
 
 // Ask the browser to keep our data even under storage pressure.
 void navigator.storage?.persist?.();

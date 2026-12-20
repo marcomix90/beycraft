@@ -1,10 +1,11 @@
 <script lang="ts">
   import { comboName } from '../lib/combo';
-  import { combos, parts, runs, tournaments } from '../lib/data';
+  import ArenaImage from '../components/ArenaImage.svelte';
+  import { arenas, combos, parts, runs, tournaments } from '../lib/data';
   import { exportData, importData, resetAll } from '../lib/db';
   import { formatTime } from '../lib/format';
   import { settings } from '../lib/settings.svelte';
-  import { statsByCombo } from '../lib/stats';
+  import { timeStatsByCombo, tournamentStatsByCombo } from '../lib/stats';
   import { CHOICES, VOICES, programFor } from '../lib/countdown';
   import { loadSound, playSound, unlockAudio } from '../lib/feedback';
 
@@ -23,7 +24,18 @@
 
   const byId = $derived(new Map(($parts ?? []).map((p) => [p.id, p])));
   const comboById = $derived(new Map(($combos ?? []).map((c) => [c.id, c])));
-  const stats = $derived(statsByCombo($combos ?? [], $runs ?? [], $tournaments ?? []));
+  // One tab per arena (times are only comparable within an arena) plus tournament results.
+  const arenaTabs = $derived(
+    ($arenas ?? []).filter((a) => !a.archived || ($runs ?? []).some((r) => r.arenaId === a.id)),
+  );
+  let chosenTab = $state<string | null>(null);
+  const tab = $derived(
+    chosenTab === 'tournaments' || arenaTabs.some((a) => a.id === chosenTab)
+      ? chosenTab!
+      : (arenaTabs[0]?.id ?? 'tournaments'),
+  );
+  const timeStats = $derived(tab === 'tournaments' ? [] : timeStatsByCombo($combos ?? [], $runs ?? [], tab));
+  const tournamentStats = $derived(tournamentStatsByCombo($combos ?? [], $tournaments ?? []));
   const label = (id: string) => {
     const c = comboById.get(id);
     return c ? comboName(c, byId) : '?';
@@ -64,36 +76,77 @@
 
 <h1>Statistik</h1>
 
+<div class="stat-tabs" role="tablist">
+  {#each arenaTabs as a (a.id)}
+    <button role="tab" aria-selected={tab === a.id} class:active={tab === a.id} onclick={() => (chosenTab = a.id)} title={a.name}>
+      <ArenaImage arena={a} size={20} />
+      <span class="tab-name">{a.name}</span>
+    </button>
+  {/each}
+  <button role="tab" aria-selected={tab === 'tournaments'} class:active={tab === 'tournaments'} onclick={() => (chosenTab = 'tournaments')}>
+    🏆 <span class="tab-name">Turniere</span>
+  </button>
+</div>
+
 <section class="card">
-  <h2>Bey-Rangliste</h2>
-  {#if stats.length === 0}
-    <p class="empty">Noch keine Daten. Wähle bei Turnieren oder im Timetrial einen gespeicherten Bey aus.</p>
-  {:else}
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Bey</th>
-            <th title="Turniersiege">🏆</th>
-            <th title="Gewonnene Matches">Matches</th>
-            <th title="Beste Zeit">Best</th>
-            <th title="Durchschnittszeit">Ø</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each stats as s (s.comboId)}
+  {#if tab === 'tournaments'}
+    <h2>Turniersiege</h2>
+    {#if tournamentStats.length === 0}
+      <p class="empty">Noch keine Turniere mit gespeicherten Beys.</p>
+    {:else}
+      <div class="table-wrap">
+        <table>
+          <thead>
             <tr>
-              <td>{label(s.comboId)}</td>
-              <td class="num">{s.titles}</td>
-              <td class="num">{s.matchWins}<span class="muted small"> / {s.tournaments}T</span></td>
-              <td class="num">{s.runs ? formatTime(s.bestMs) : '–'}</td>
-              <td class="num">{s.runs ? formatTime(s.avgMs) : '–'}</td>
+              <th>Bey</th>
+              <th title="Turniersiege">🏆 Siege</th>
+              <th title="Gewonnene Matches">Matches</th>
+              <th title="Anzahl Turniere">Turniere</th>
             </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
-    <p class="small muted" style="margin: .6rem 0 0">Zeiten in Sekunden. „T“ = Anzahl Turniere.</p>
+          </thead>
+          <tbody>
+            {#each tournamentStats as s (s.comboId)}
+              <tr>
+                <td>{label(s.comboId)}</td>
+                <td class="num">{s.titles}</td>
+                <td class="num">{s.matchWins}</td>
+                <td class="num">{s.tournaments}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+      <p class="small muted" style="margin: .6rem 0 0">Alle Arenen zusammen.</p>
+    {/if}
+  {:else}
+    <h2>Zeiten: {arenaTabs.find((a) => a.id === tab)?.name}</h2>
+    {#if timeStats.length === 0}
+      <p class="empty">Noch keine Zeiten mit gespeicherten Beys in dieser Arena.</p>
+    {:else}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Bey</th>
+              <th title="Anzahl Läufe">Läufe</th>
+              <th title="Beste Zeit">Best</th>
+              <th title="Durchschnittszeit">Ø</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each timeStats as s (s.comboId)}
+              <tr>
+                <td>{label(s.comboId)}</td>
+                <td class="num">{s.runs}</td>
+                <td class="num">{formatTime(s.bestMs)}</td>
+                <td class="num">{formatTime(s.avgMs)}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+      <p class="small muted" style="margin: .6rem 0 0">Zeiten in Sekunden.</p>
+    {/if}
   {/if}
 </section>
 
@@ -131,6 +184,12 @@
 </p>
 
 <style>
+  .stat-tabs { display: flex; gap: .4rem; margin-bottom: .8rem; }
+  /* Tabs share the width so all stay visible; long arena names are shortened. */
+  .stat-tabs button { flex: 1 1 0; min-width: 0; padding: .4rem .5rem; font-size: .85rem; color: var(--muted); gap: .35rem; }
+  .stat-tabs button:last-child { flex: 0 0 auto; }
+  .stat-tabs button.active { color: var(--text); border-color: var(--accent); }
+  .tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .table-wrap { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: .9rem; }
   th, td { padding: .5rem .3rem; border-bottom: 1px solid var(--border); text-align: left; }

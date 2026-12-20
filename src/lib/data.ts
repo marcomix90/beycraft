@@ -19,3 +19,4 @@ export const playerNames = liveQuery(async () => {
   uses.sort((a, b) => b.at - a.at);
   return [...new Set(uses.map((u) => u.name))];
 });
+export const arenas = liveQuery(() => db.arenas.orderBy('createdAt').toArray());

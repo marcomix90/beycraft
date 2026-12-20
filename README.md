@@ -3,7 +3,7 @@
 Eine PWA rund um Beyblade X. Sie läuft offline und lässt sich auf dem Handy installieren.
 
 - **Beycrafting**: Blade, Ratsche und Bit über eine Bilderauswahl frei kombinieren, zufällige Beys und 3er-Decks würfeln (einzelne Teile lassen sich fixieren), Kreationen speichern und als Favoriten markieren.
-- **Sammlung**: Markieren, welche Teile ihr besitzt. Fehlende Teile lassen sich selbst anlegen. Zu jedem Teil kann man ein eigenes Foto aufnehmen (es bleibt auf dem Gerät) und den Namen im Beyblade-Wiki nachschlagen.
+- **Sammlung**: Markieren, welche Teile ihr besitzt. Fehlende Teile lassen sich selbst anlegen. Zu jedem Teil kann man ein Foto aufnehmen oder aus der Galerie einfügen (es bleibt auf dem Gerät; das ganze Bild bleibt erhalten, leere Ränder werden entfernt) und den Namen im Beyblade-Wiki nachschlagen. Ratschen können mehrere Ausführungen (z. B. Farben) mit eigenem Foto und eigener Anzahl haben; ein Bey bleibt dabei derselbe.
 - **Timetrial**: „3, 2, 1, Let it Rip!“-Countdown, wahlweise mit eigenen Sprachaufnahmen, Pieptönen oder Computerstimme. Der Timer startet genau bei „Rip“. Ein Tipp auf denselben Button stoppt ihn. Zeiten werden pro Bey und Spieler gespeichert.
 - **Turnier**: KO-Turnier mit zufälligem Turnierbaum, Freilosen und 1 bis 5 nötigen Siegen pro Runde. Ergebnisse lassen sich korrigieren, laufende Turniere bleiben gespeichert.
 - **Arenen**: Mehrere Arenen mit eigenem Foto (Sammlung → Arenen). Zeiten werden pro Arena gewertet; Turniere laufen in einer festen Arena oder mit zufälliger, gleichmäßig verteilter Arena je Match.

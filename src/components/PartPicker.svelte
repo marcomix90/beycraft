@@ -1,49 +1,68 @@
+<script lang="ts" module>
+  import type { Part, PartVariant } from '../lib/types';
+
+  /** One tile: a part, or one variant of a part (e.g. "3-60 · rot"). */
+  export interface PickerEntry {
+    part: Part;
+    variant?: PartVariant;
+  }
+</script>
+
 <script lang="ts">
   import { PART_LABEL } from '../lib/combo';
-  import type { Part, PartType } from '../lib/types';
+  import type { PartType } from '../lib/types';
   import PartImage from './PartImage.svelte';
   import Sheet from './Sheet.svelte';
 
-  let { open = $bindable(), type, options, value, onpick }: {
+  let { open = $bindable(), type, entries, value, variant = null, onpick }: {
     open: boolean;
     type: PartType;
-    options: Part[];
+    entries: PickerEntry[];
     value: string | null;
-    onpick: (id: string) => void;
+    /** Selected variant of `value` (ratchets). */
+    variant?: string | null;
+    onpick: (id: string, variant: string | null) => void;
   } = $props();
 
   let search = $state('');
 
-  const visible = $derived(
-    options.filter((p) => p.name.toLowerCase().includes(search.trim().toLowerCase())),
-  );
+  const visible = $derived.by(() => {
+    const q = search.trim().toLowerCase();
+    return entries.filter((e) => `${e.part.name} ${e.variant?.label ?? ''}`.toLowerCase().includes(q));
+  });
+  const key = (e: PickerEntry) => `${e.part.id}#${e.variant?.id ?? ''}`;
+  const isSelected = (e: PickerEntry) => e.part.id === value && (!e.variant || e.variant.id === variant);
 
   // Fresh search each time the sheet opens.
   $effect(() => {
     if (open) search = '';
   });
 
-  function pick(id: string) {
-    onpick(id);
+  function pick(e: PickerEntry) {
+    onpick(e.part.id, e.variant?.id ?? null);
     open = false;
   }
 </script>
 
 <Sheet bind:open title="{PART_LABEL[type]} wählen">
-  {#if options.length > 8}
+  {#if entries.length > 8}
     <input type="search" placeholder="Suchen…" bind:value={search} class="search" />
   {/if}
   {#if visible.length === 0}
     <p class="empty">
-      {options.length === 0 ? 'Keine Teile verfügbar. Markiere eigene Teile in der Sammlung.' : 'Nichts gefunden.'}
+      {entries.length === 0 ? 'Keine Teile verfügbar. Markiere eigene Teile in der Sammlung.' : 'Nichts gefunden.'}
     </p>
   {:else}
     <div class="grid">
-      {#each visible as p (p.id)}
-        <button class="tile" class:selected={p.id === value} onclick={() => pick(p.id)}>
-          <PartImage part={p} size={84} />
-          <span class="name">{p.name}</span>
-          {#if p.abbr}<span class="abbr">{p.abbr}</span>{/if}
+      {#each visible as e (key(e))}
+        <button class="tile" class:selected={isSelected(e)} onclick={() => pick(e)}>
+          <PartImage part={e.part} variant={e.variant?.id ?? null} size={84} />
+          <span class="name">{e.part.name}</span>
+          {#if e.variant}
+            <span class="sub">{e.variant.label}</span>
+          {:else if e.part.abbr}
+            <span class="sub">{e.part.abbr}</span>
+          {/if}
         </button>
       {/each}
     </div>
@@ -71,5 +90,5 @@
     text-align: center;
     overflow-wrap: anywhere;
   }
-  .abbr { font-size: .7rem; color: var(--muted); }
+  .sub { font-size: .72rem; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
 </style>

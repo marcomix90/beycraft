@@ -10,6 +10,20 @@ export interface Part {
   owned: number;
   /** Added by the user, not part of the built-in catalog. */
   custom?: boolean;
+  /**
+   * Physical versions of the same part (e.g. colours of a ratchet), each with its own
+   * count and photo. If present, `owned` is the sum of the variants. A combo does not
+   * store the variant: it only matters in the collection and while crafting.
+   */
+  variants?: PartVariant[];
+}
+
+export interface PartVariant {
+  /** Short id, unique within the part. Photo key: `${partId}#${variantId}`. */
+  id: string;
+  /** Free text, e.g. "rot". */
+  label: string;
+  owned: number;
 }
 
 /** User photo of a part, stored separately so the parts list stays light. */

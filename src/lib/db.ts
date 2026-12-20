@@ -79,7 +79,7 @@ export async function exportData() {
   const images = await db.partImages.toArray();
   return {
     format: BACKUP_FORMAT,
-    version: 3,
+    version: 4,
     exportedAt: new Date().toISOString(),
     parts: await db.parts.toArray(),
     arenas: await db.arenas.toArray(),
@@ -94,7 +94,9 @@ export async function exportData() {
 
 /**
  * Replaces all data with the backup's content. Accepts backups from version 1 on:
- * version 1 has no images, versions 1–2 have no arenas (times go to the first arena).
+ * version 1 has no images, versions 1–2 have no arenas (times go to the first arena),
+ * version 4 adds ratchet variants (an optional field of parts; their photos are keyed
+ * `${partId}#${variantId}` in partImages).
  */
 export async function importData(data: unknown) {
   const d = data as Awaited<ReturnType<typeof exportData>>;

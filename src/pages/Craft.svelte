@@ -7,6 +7,9 @@
     sel: { blade: null, ratchet: null, bit: null } as Selection,
     locked: { blade: false, ratchet: false, bit: false } as Record<PartType, boolean>,
     deck: null as Selection[] | null,
+    /** Ratchet variant in hand (only for crafting; saved combos do not store it). */
+    variant: null as string | null,
+    deckVariants: [] as (string | null)[],
   });
   /** Last builder combo handed to the timetrial; visiting Craft alone must not override a choice made there. */
   let handedOver: string | undefined;
@@ -24,6 +27,8 @@
   import PartImage from '../components/PartImage.svelte';
   import PartPicker from '../components/PartPicker.svelte';
   import ComboThumbs from '../components/ComboThumbs.svelte';
+  import type { PickerEntry } from '../components/PartPicker.svelte';
+  import { defaultVariant, findVariant, pickVariant } from '../lib/variants';
   import { active } from '../lib/selection.svelte';
 
   let picking = $state<PartType | null>(null);
@@ -39,6 +44,21 @@
       PART_TYPES.map((t) => [t, pool.filter((p) => p.type === t).sort((a, b) => a.name.localeCompare(b.name))]),
     ) as Record<PartType, typeof allParts>,
   );
+  // Picker tiles: every (owned) variant of a part gets its own tile.
+  const entries = $derived(
+    Object.fromEntries(
+      PART_TYPES.map((t) => [
+        t,
+        options[t].flatMap((part): PickerEntry[] => {
+          const variants = (part.variants ?? []).filter((v) => !settings.ownedOnly || v.owned > 0);
+          return variants.length ? variants.map((variant) => ({ part, variant })) : [{ part }];
+        }),
+      ]),
+    ) as Record<PartType, PickerEntry[]>,
+  );
+  const ratchetPart = $derived(builder.sel.ratchet ? byId.get(builder.sel.ratchet) : undefined);
+  const variantLabel = (partId: string | null, variantId: string | null) =>
+    findVariant(partId ? byId.get(partId) : undefined, variantId)?.label;
 
   const complete = $derived(PART_TYPES.every((t) => builder.sel[t]));
   const existing = $derived(($combos ?? []).find((c) => sameParts(c, builder.sel)));
@@ -70,11 +90,17 @@
 
   function randomize() {
     builder.sel = randomSelection(builder.sel, builder.locked, pool);
+    if (!builder.locked.ratchet) {
+      builder.variant = pickVariant(builder.sel.ratchet ? byId.get(builder.sel.ratchet) : undefined, settings.ownedOnly);
+    }
     builder.deck = null;
   }
 
   function makeDeck() {
     builder.deck = randomDeck(pool, 3);
+    builder.deckVariants = (builder.deck ?? []).map((sel) =>
+      pickVariant(sel.ratchet ? byId.get(sel.ratchet) : undefined, settings.ownedOnly),
+    );
     if (!builder.deck) flash('Zu wenige verschiedene Teile für ein 3er-Deck.');
   }
 
@@ -105,6 +131,11 @@
   }
 
   function load(c: Combo) {
+    // Keep the variant in hand if the ratchet stays the same, otherwise take the first one.
+    const part = byId.get(c.ratchetId);
+    if (c.ratchetId !== builder.sel.ratchet || !findVariant(part, builder.variant)) {
+      builder.variant = defaultVariant(part, settings.ownedOnly);
+    }
     builder.sel = selectionOf(c);
     active.comboId = c.id;
     builder.deck = null;
@@ -146,8 +177,13 @@
       <div class="slot">
         <span class="slot-label">{PART_LABEL[type]}</span>
         <button class="slot-pick" onclick={() => (picking = type)} aria-label="{PART_LABEL[type]} wählen{part ? `, aktuell ${part.name}` : ''}">
-          <PartImage {part} {type} size={88} />
-          <span class="slot-name">{part?.name ?? 'wählen'}</span>
+          <PartImage {part} {type} size={88} variant={type === 'ratchet' ? builder.variant : null} />
+          <span class="slot-name">
+            {part?.name ?? 'wählen'}
+            {#if type === 'ratchet' && findVariant(ratchetPart, builder.variant)}
+              <span class="slot-variant">{findVariant(ratchetPart, builder.variant)?.label}</span>
+            {/if}
+          </span>
         </button>
         <button
           class="lock"
@@ -165,10 +201,12 @@
     <PartPicker
       bind:open={() => picking === type, (v) => { if (!v && picking === type) picking = null; }}
       {type}
-      options={options[type]}
+      entries={entries[type]}
       value={builder.sel[type]}
-      onpick={(id) => {
+      variant={type === 'ratchet' ? builder.variant : null}
+      onpick={(id, variant) => {
         builder.sel[type] = id;
+        if (type === 'ratchet') builder.variant = variant ?? defaultVariant(byId.get(id), settings.ownedOnly);
         builder.deck = null;
       }}
     />
@@ -202,8 +240,13 @@
       {#each builder.deck as sel, i (i)}
         <li>
           <span class="badge">{i + 1}</span>
-          <ComboThumbs {sel} />
-          <span class="grow">{partsName(sel, byId)}</span>
+          <ComboThumbs {sel} ratchetVariant={builder.deckVariants[i]} />
+          <span class="grow">
+            {partsName(sel, byId)}
+            {#if variantLabel(sel.ratchet, builder.deckVariants[i])}
+              <span class="small muted">· Ratsche {variantLabel(sel.ratchet, builder.deckVariants[i])}</span>
+            {/if}
+          </span>
           {#if ($combos ?? []).some((c) => sameParts(c, sel))}<span class="badge">gespeichert</span>{/if}
         </li>
       {/each}
@@ -266,6 +309,7 @@
     background: var(--bg);
     flex: 1;
   }
+  .slot-variant { display: block; font-size: .72rem; font-weight: 500; color: var(--muted); }
   .slot-name {
     font-size: .85rem;
     font-weight: 600;
@@ -274,6 +318,8 @@
     overflow-wrap: anywhere;
     min-height: 2.3em;
     display: flex;
+    flex-direction: column;
+    justify-content: center;
     align-items: center;
   }
   .lock { padding: .35rem; font-size: .9rem; }

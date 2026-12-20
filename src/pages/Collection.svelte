@@ -9,6 +9,10 @@
   import PartDetail from '../components/PartDetail.svelte';
   import PartImage from '../components/PartImage.svelte';
   import ArenaManager from '../components/ArenaManager.svelte';
+  import { imageKeyFor, variantKey } from '../lib/variants';
+
+  /** Whether the picture shown for this part is a real photo. */
+  const hasPhoto = (p: Part) => imageUrls.has(imageKeyFor(p, null, (k) => imageUrls.has(k)));
 
   let tab = $state<PartType | 'arena'>('blade');
   let detailOpen = $state(false);
@@ -70,6 +74,7 @@
     if (confirm(`„${p.name}“ löschen?`)) {
       await db.parts.delete(p.id);
       await deletePartImage(p.id);
+      for (const v of p.variants ?? []) await deletePartImage(variantKey(p.id, v.id));
     }
   }
 </script>
@@ -113,21 +118,30 @@
           <button
             class="thumb"
             onclick={() => showDetail(p)}
-            title={imageUrls.has(p.id) ? 'Foto ansehen' : 'Foto hinzufügen'}
+            title={hasPhoto(p) ? 'Foto ansehen' : 'Foto hinzufügen'}
             aria-label="{p.name}: Foto und Wiki"
           >
             <PartImage part={p} size={44} />
-            {#if !imageUrls.has(p.id) && p.owned > 0}<span class="cam" aria-hidden="true">📷</span>{/if}
+            {#if !hasPhoto(p) && p.owned > 0}<span class="cam" aria-hidden="true">📷</span>{/if}
           </button>
           <label class="check grow">
-            <input type="checkbox" checked={p.owned > 0} onchange={(e) => setOwned(p, e.currentTarget.checked ? 1 : 0)} />
+            <input
+              type="checkbox"
+              checked={p.owned > 0}
+              disabled={!!p.variants?.length}
+              title={p.variants?.length ? 'Anzahl über die Ausführungen ändern' : undefined}
+              onchange={(e) => setOwned(p, e.currentTarget.checked ? 1 : 0)}
+            />
             <span>
               {p.name}
               {#if p.abbr}<span class="muted small">({p.abbr})</span>{/if}
               {#if p.custom}<span class="badge">eigenes</span>{/if}
+              {#if p.variants?.length}<span class="badge">{p.variants.length} Ausführungen</span>{/if}
             </span>
           </label>
-          {#if p.owned > 0}
+          {#if p.variants?.length}
+            <button class="variants-btn" onclick={() => showDetail(p)} aria-label="{p.name}: Ausführungen">{p.owned}× ›</button>
+          {:else if p.owned > 0}
             <div class="stepper" aria-label="Anzahl">
               <button class="icon" onclick={() => setOwned(p, p.owned - 1)} aria-label="weniger">−</button>
               <span>{p.owned}×</span>
@@ -176,6 +190,7 @@
   li:not(.owned) .thumb { opacity: .6; }
   li.owned { color: var(--text); }
   li:not(.owned) { color: var(--muted); }
+  .variants-btn { padding: .3rem .6rem; font-variant-numeric: tabular-nums; }
   .stepper { display: flex; align-items: center; gap: .3rem; }
   .stepper span { min-width: 2rem; text-align: center; font-variant-numeric: tabular-nums; }
   .stepper .icon { padding: .2rem .5rem; min-width: 2rem; }

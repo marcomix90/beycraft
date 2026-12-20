@@ -94,7 +94,7 @@ test('Ratschen-Ausführungen: Sammlung, Crafting, Zufall und Namen ohne Farbe', 
 
   const seen = new Set<string>();
   for (let i = 0; i < 25; i++) {
-    await page.getByRole('button', { name: '🎲 Zufälliger Bey' }).click();
+    await page.getByRole('button', { name: 'Zufälliger Bey' }).click();
     if ((await page.locator('.slot-name').nth(1).innerText()).startsWith('3-60')) {
       seen.add(await page.locator('.slot-variant').innerText());
     }

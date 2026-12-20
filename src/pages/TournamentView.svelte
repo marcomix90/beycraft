@@ -196,8 +196,11 @@
 
   <div class="spacer"></div>
   <button class="danger full" onclick={remove}>Turnier löschen</button>
-  <div style="height: 4rem"></div>
-  <CountdownButton />
+  {#if !champion}
+    <!-- room for the countdown bar, which is only needed while matches are played -->
+    <div style="height: 5.5rem"></div>
+    <CountdownButton />
+  {/if}
 
   <Sheet bind:open={arenaSheetOpen} title="Arena für dieses Match">
     <div class="arena-list">

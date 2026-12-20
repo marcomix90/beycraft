@@ -29,9 +29,9 @@ export async function openApp(page: Page, route = '') {
   await page.locator('nav').waitFor();
 }
 
-/** Clicks a tab of the bottom navigation. */
+/** Taps an icon of the bottom navigation (found by its accessible label). */
 export const navTo = (page: Page, label: 'Craft' | 'Sammlung' | 'Timer' | 'Turnier' | 'Mehr') =>
-  page.locator('nav').getByText(label, { exact: true }).click();
+  page.getByRole('navigation', { name: 'Hauptmenü' }).getByRole('link', { name: label, exact: true }).click();
 
 /** Opens a tab in the collection (Blade, Ratsche, Bit, Arenen). */
 export const collectionTab = (page: Page, label: string) =>

@@ -218,14 +218,17 @@
   </label>
 
   <div class="spacer"></div>
-  <button class="primary full big" onclick={randomize}>🎲 Zufälliger Bey</button>
-
   {#if complete && !existing}
-    <div class="row" style="margin-top: .6rem">
-      <input class="grow" placeholder="Name (optional)" bind:value={nickname} maxlength="40" />
-      <button onclick={saveCurrent}>💾 Speichern</button>
-    </div>
+    <input class="nickname" placeholder="Name (optional)" bind:value={nickname} maxlength="40" aria-label="Name (optional)" />
   {/if}
+  <div class="actions">
+    <button class="dice" onclick={randomize} aria-label="Zufälliger Bey" title="Zufälliger Bey">🎲</button>
+    {#if complete && !existing}
+      <button class="save" onclick={saveCurrent}>💾 Speichern</button>
+    {:else}
+      <span class="hint">{existing ? '✓ Schon gespeichert' : 'Teile wählen oder würfeln'}</span>
+    {/if}
+  </div>
   {#if message}<p class="small center" style="margin: .6rem 0 0">{message}</p>{/if}
 </section>
 
@@ -324,7 +327,36 @@
   }
   .lock { padding: .35rem; font-size: .9rem; }
   .lock.on { border-color: var(--accent-2); background: #3a2f12; }
-  .big { padding: .9rem; font-size: 1.05rem; }
+  .nickname { margin-bottom: .6rem; }
+  /* Dice and save button side by side, both large and coloured. */
+  .actions { display: flex; gap: .6rem; align-items: stretch; min-height: 4rem; }
+  .dice {
+    flex: 0 0 4.5rem;
+    font-size: 2.2rem;
+    padding: 0;
+    border: none;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 6px 18px #ff4d6d33;
+  }
+  .save {
+    flex: 1;
+    font-size: 1.15rem;
+    font-weight: 800;
+    border: none;
+    color: #06231c;
+    background: linear-gradient(135deg, #3ddc97, #4cc9f0);
+    box-shadow: 0 6px 18px #3ddc9733;
+  }
+  .hint {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    color: var(--muted);
+    font-size: .9rem;
+  }
   .star { color: var(--muted); font-size: 1.2rem; border: none; }
   .star.on { color: var(--accent-2); }
   .combo {

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".45" stop-color="#b8c0cf"/>
+      <stop offset="1" stop-color="#5d667a"/>
+    </linearGradient>
+    <radialGradient id="core" cx=".4" cy=".35" r=".8">
+      <stop offset="0" stop-color="#7ff0a8"/>
+      <stop offset="1" stop-color="#138a4a"/>
+    </radialGradient>
+    <linearGradient id="ratchet" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff8a8f"/>
+      <stop offset="1" stop-color="#c1121f"/>
+    </linearGradient>
+    <linearGradient id="bit" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#1f8f9e"/>
+      <stop offset=".45" stop-color="#5ee0e8"/>
+      <stop offset="1" stop-color="#16707c"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Blade (top left) -->
+  <circle cx="18" cy="19" r="12" fill="#6b7488" stroke="#3a4152" stroke-width="1.2"/>
+  <path d="M18 8.5 Q22.43 1.74 29.59 7.26 L27.76 15.13 L27.99 15.76 Q35.78 17.88 32.75 26.4 L24.69 27.09 L24.17 27.49 Q24.56 35.57 15.52 35.31 L12.37 27.87 L11.83 27.49 Q4.27 30.36 1.72 21.68 L7.83 16.39 L8.01 15.76 Q2.95 9.45 10.42 4.35 L17.34 8.52 Z" fill="url(#metal)" stroke="#3a4152" stroke-width="1.2" stroke-linejoin="round"/>
+  <circle cx="18" cy="19" r="7.6" fill="url(#core)" stroke="#0b5530" stroke-width="1"/>
+  <circle cx="18" cy="19" r="3" fill="#ffd166" stroke="#a06d00" stroke-width=".8"/>
+
+  <!-- Ratchet (top right) -->
+  <path d="M48 9.2 L49.27 6.56 L53.17 7.53 L53.05 10.46 L55.64 12.36 L58.4 11.39 L60.47 14.83 L58.32 16.82 L58.8 20 L61.44 21.27 L60.47 25.17 L57.54 25.05 L55.64 27.64 L56.61 30.4 L53.17 32.47 L51.18 30.32 L48 30.8 L46.73 33.44 L42.83 32.47 L42.95 29.54 L40.36 27.64 L37.6 28.61 L35.53 25.17 L37.68 23.18 L37.2 20 L34.56 18.73 L35.53 14.83 L38.46 14.95 L40.36 12.36 L39.39 9.6 L42.83 7.53 L44.82 9.68 Z M53.2 20 A5.2 5.2 0 1 0 42.8 20 A5.2 5.2 0 1 0 53.2 20 Z" fill="url(#ratchet)" fill-rule="evenodd" stroke="#7a0c14" stroke-width="1.2" stroke-linejoin="round"/>
+  <circle cx="48" cy="20" r="7.8" fill="none" stroke="#ffffff" stroke-opacity=".45" stroke-width="1.2"/>
+
+  <!-- Bit (bottom) -->
+  <g stroke="#0c4a52" stroke-width="1.2" stroke-linejoin="round">
+    <rect x="28.5" y="36" width="7" height="7" rx="1.2" fill="url(#bit)"/>
+    <path d="M20 43.5 h24 l-2 4 q-3 7 -8 10.5 l-2 4.5 l-2 -4.5 q-5 -3.5 -8 -10.5 z" fill="url(#bit)"/>
+    <path d="M26 47.5 l3 8 M32 47.5 v10 M38 47.5 l-3 8" fill="none" stroke-opacity=".55"/>
+  </g>
+</svg>

@@ -80,14 +80,20 @@ test('Feste Arena: alle Matches in der gewählten Arena', async ({ page }) => {
   expect(new Set(await texts(page.locator('.arena-chip .grow')))).toEqual(new Set(['Zweite Arena']));
 });
 
-test('Countdown-Button spielt eine Aufnahme ab und stoppt beim zweiten Tipp', async ({ page }) => {
+test('Countdown-Leiste spielt eine Aufnahme ab, stoppt beim zweiten Tipp, verschwindet nach Turnierende', async ({ page }) => {
   await newTournament(page, { players: ['Anna', 'Ben'], wins: 1 });
-  const fab = page.locator('.countdown-fab');
-  await fab.click();
-  await expect(fab).toHaveClass(/playing/);
-  await expect(fab).not.toHaveClass(/playing/, { timeout: 10_000 }); // a recording lasts 4–6 s
-  await fab.click();
-  await expect(fab).toHaveClass(/playing/);
-  await fab.click();
-  await expect(fab).not.toHaveClass(/playing/);
+  const bar = page.getByRole('button', { name: /Countdown/ });
+  await expect(bar).toHaveAccessibleName('Countdown abspielen');
+  await bar.click();
+  await expect(bar).toHaveAccessibleName('Countdown stoppen');
+  await expect(bar).toHaveAccessibleName('Countdown abspielen', { timeout: 10_000 }); // a recording lasts 4–6 s
+  await bar.click();
+  await expect(bar).toHaveAccessibleName('Countdown stoppen');
+  await bar.click();
+  await expect(bar).toHaveAccessibleName('Countdown abspielen');
+
+  // Only needed while matches are played: gone once there is a champion.
+  await page.locator('button.plus:not([disabled])').first().click();
+  await expect(page.locator('.champion')).toBeVisible();
+  await expect(bar).toHaveCount(0);
 });

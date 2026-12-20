@@ -49,7 +49,7 @@ test('Zufall: nur eigene Teile, fixierte Slots bleiben', async ({ page }) => {
   await pickPart(page, 'Blade', 'Hells Scythe');
   await page.getByRole('button', { name: 'Blade fixieren' }).click();
   for (let i = 0; i < 10; i++) {
-    await page.getByRole('button', { name: '🎲 Zufälliger Bey' }).click();
+    await page.getByRole('button', { name: 'Zufälliger Bey' }).click();
     const [blade, ratchet, bit] = await texts(page.locator('.slot-name'));
     expect(blade).toBe('Hells Scythe');
     expect(['3-60', '4-60']).toContain(ratchet);

@@ -7,12 +7,14 @@
   import Tournaments from './pages/Tournaments.svelte';
   import TournamentView from './pages/TournamentView.svelte';
   import More from './pages/More.svelte';
+  import collectionIcon from './assets/collection.svg';
 
   const { needRefresh, updateServiceWorker } = useRegisterSW();
 
-  const tabs = [
-    { path: 'craft', label: 'Craft', icon: '⚙️' },
-    { path: 'collection', label: 'Sammlung', icon: '🧰' },
+  // Icons only (easy for kids); the label is kept for screen readers and as tooltip.
+  const tabs: { path: string; label: string; icon?: string; image?: string }[] = [
+    { path: 'craft', label: 'Craft', icon: '🛠️' },
+    { path: 'collection', label: 'Sammlung', image: collectionIcon },
     { path: 'timetrial', label: 'Timer', icon: '⏱️' },
     { path: 'tournament', label: 'Turnier', icon: '🏆' },
     { path: 'more', label: 'Mehr', icon: '📊' },
@@ -46,11 +48,18 @@
   </div>
 {/if}
 
-<nav>
+<nav aria-label="Hauptmenü">
   {#each tabs as tab (tab.path)}
-    <a href="#/{tab.path}" class:active={section === tab.path} aria-current={section === tab.path ? 'page' : undefined}>
-      <span class="icon" aria-hidden="true">{tab.icon}</span>
-      <span>{tab.label}</span>
+    <a
+      href="#/{tab.path}"
+      class:active={section === tab.path}
+      aria-current={section === tab.path ? 'page' : undefined}
+      aria-label={tab.label}
+      title={tab.label}
+    >
+      <span class="icon" aria-hidden="true">
+        {#if tab.image}<img src={tab.image} alt="" draggable="false" />{:else}{tab.icon}{/if}
+      </span>
     </a>
   {/each}
 </nav>
@@ -69,16 +78,42 @@
   }
   nav a {
     flex: 1;
+    position: relative;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
-    font-size: .72rem;
-    color: var(--muted);
     text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
   }
-  nav a .icon { font-size: 1.3rem; filter: grayscale(1); opacity: .7; }
-  nav a.active { color: var(--text); font-weight: 600; }
-  nav a.active .icon { filter: none; opacity: 1; }
+  /* Big icons; the current page gets a coloured pill and a bar on top. */
+  nav .icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.6rem;
+    height: 3.2rem;
+    border-radius: 16px;
+    font-size: 2.1rem;
+    line-height: 1;
+    opacity: .55;
+    transition: opacity .15s, transform .15s, background .15s;
+  }
+  nav .icon img { width: 2.6rem; height: 2.6rem; display: block; }
+  nav a:active .icon { transform: scale(.92); }
+  nav a.active .icon {
+    opacity: 1;
+    background: var(--surface-2);
+    box-shadow: inset 0 0 0 1px var(--border);
+    transform: scale(1.06);
+  }
+  nav a.active::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 30%;
+    right: 30%;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  }
 </style>
